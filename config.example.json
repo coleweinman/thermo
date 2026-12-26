@@ -1,0 +1,7 @@
+{
+  "user_id": "YOUR_THERMOMAVEN_USER_ID",
+  "unit": "F",
+  "gcp_project": "cook-monitor-757c",
+  "gcp_key_file": "bridge-key.json",
+  "device_id": "wt09"
+}

@@ -1,0 +1,14 @@
+# Secrets and personal settings (copy config.example.json to config.json)
+bridge-key.json
+config.json
+.env
+*.local
+
+.venv/
+__pycache__/
+data/
+node_modules/
+dist/
+.firebase/
+*.tsbuildinfo
+.DS_Store

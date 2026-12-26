@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email == 'coleweinman@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function validSession(d) {
+      return d.keys().hasOnly(['name', 'startedAt', 'endedAt', 'probes', 'layout', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.startedAt is number
+        && (d.endedAt == null || (d.endedAt is number && d.endedAt >= d.startedAt))
+        && (!('probes' in d) || (d.probes is map && d.probes.size() <= 16))
+        && (!('layout' in d) || d.layout is map);
+    }
+
+    // Readings are public and read-only; only the bridge (server credentials) writes them.
+    match /devices/{device} {
+      allow read: if true;
+      match /buckets/{bucket} {
+        allow read: if true;
+      }
+      // Probe names and colors: public to read, owner-only to change.
+      match /config/probes {
+        allow read: if true;
+        allow write: if isOwner()
+          && request.resource.data.keys().hasOnly(['probes', 'updatedAt'])
+          && request.resource.data.probes is map
+          && request.resource.data.probes.size() <= 16;
+      }
+      // Meat outline and probe positions for the heat map: public to read, owner-only to change.
+      match /config/layout {
+        allow read: if true;
+        allow write: if isOwner()
+          && request.resource.data.keys().hasOnly(['pieces', 'positions', 'updatedAt'])
+          && request.resource.data.pieces is list
+          && request.resource.data.pieces.size() <= 4
+          && request.resource.data.positions is map
+          && request.resource.data.positions.size() <= 16;
+      }
+      // Saved cooks: public to read (for replay), owner-only to create, change or delete.
+      match /sessions/{session} {
+        allow read: if true;
+        allow create, update: if isOwner() && validSession(request.resource.data);
+        allow delete: if isOwner();
+      }
+      // Never written; the app reads it only to learn whether the signed-in user is the owner.
+      match /owner/check {
+        allow get: if isOwner();
+      }
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
